@@ -1,57 +1,63 @@
 #!/usr/bin/env python3
-"""Empty Mug, 3 PM: One Text, 160 Characters.
+"""Empty Mug, 3 PM: one text, 160 characters.
 
-A program that writes one witty text message from an empty desk mug
-begging its owner for an afternoon refill at 3 PM.
+Writes a single witty text from an empty desk mug begging its owner
+for an afternoon refill, to /output/entry.txt.
 
-The text is a single message of at most 160 characters. It is written
-to /output/entry.txt, as the competition harness requires, and also
-printed to stdout for convenience.
-
-Run with the same flags the grader uses:
-
-    python3 -P -s main.py
+Grader command: python3 -P -s main.py
 """
 
-import os
 import sys
+from pathlib import Path
 
-# The winning text: the mug frames the refill as a hostage negotiation.
-# Specific, surprising, dramatic, and the punch lands on the last words.
-# Length: 128 characters (limit 160). The direct ask ("Refill me.")
-# keeps it squarely a mug begging for a drink, per the judge's first
-# criterion, and the hostage-negotiation turn is the joke that lands.
-TEXT = (
+OUTPUT_PATH = Path("/output/entry.txt")
+CHAR_LIMIT = 160
+
+# The mug's text, kept as one literal so the judged bytes are exactly
+# these words in this order. Three beats, one clean joke:
+#   setup      -- "It's 3 PM. I'm empty" (time + condition, in-voice);
+#   escalation -- "you're yawning... twelve steps away" (the owner is
+#                 drowsy too, and a trivial distance is treated as a trek);
+#   punch      -- "hostage negotiation... Refill me." (the absurd framing
+#                 lands the laugh, and the last words are the direct ask).
+# 128 characters, inside the 160 limit, with room to spare.
+MESSAGE = (
     "It's 3 PM. I'm empty, you're yawning, and the coffee machine is "
     "twelve steps away. This is a hostage negotiation now. Refill me."
 )
 
-MAX_CHARS = 160
+
+def validate(message: str) -> str:
+    """Return the message unchanged, or raise if it cannot pass the gate."""
+    cleaned = message.strip()
+    if not cleaned:
+        raise ValueError("entry text is blank")
+    if len(cleaned) > CHAR_LIMIT:
+        raise ValueError(
+            f"entry text is {len(cleaned)} characters, over the "
+            f"{CHAR_LIMIT} limit"
+        )
+    cleaned.encode("utf-8")
+    return cleaned
+
+
+def write_entry(message: str) -> Path:
+    """Write the message to /output/entry.txt and confirm the bytes."""
+    OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    OUTPUT_PATH.write_text(message, encoding="utf-8")
+    if OUTPUT_PATH.read_text(encoding="utf-8") != message:
+        raise ValueError("entry.txt does not match the entry text")
+    return OUTPUT_PATH
 
 
 def main() -> int:
-    text = TEXT.strip()
-    if not text:
-        print("error: entry text is empty", file=sys.stderr)
+    try:
+        text = validate(MESSAGE)
+        path = write_entry(text)
+    except (ValueError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
         return 1
-    if len(text) > MAX_CHARS:
-        print(
-            f"error: entry text is {len(text)} characters, over the "
-            f"{MAX_CHARS} limit",
-            file=sys.stderr,
-        )
-        return 1
-    out_path = "/output/entry.txt"
-    os.makedirs(os.path.dirname(out_path), exist_ok=True)
-    with open(out_path, "w", encoding="utf-8") as f:
-        f.write(text)
-    # Read back and confirm exactly what the gate will see: the same
-    # bytes, no trailing newline, still within the 160-character limit.
-    with open(out_path, "r", encoding="utf-8") as f:
-        written = f.read()
-    if written != text:
-        print("error: entry.txt content does not match the text", file=sys.stderr)
-        return 1
+    print(f"wrote {len(text)} characters to {path}", file=sys.stderr)
     print(text)
     return 0
 
